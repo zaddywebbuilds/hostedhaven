@@ -1,0 +1,49 @@
+{
+  "name": "Mudstone",
+  "title": "Alamo Ranch 4BR games backyard & Community Centers",
+  "slug": "mudstone",
+  "order": 25,
+  "featured": true,
+  "city": "San Antonio",
+  "area": "Far West Side",
+  "mapQuery": "Far West Side, San Antonio, TX",
+  "group": "",
+  "type": "House",
+  "guests": 8,
+  "bedrooms": 4,
+  "beds": 5,
+  "baths": "2.5",
+  "monthlyMinNights": null,
+  "petFriendly": true,
+  "extendedStay": true,
+  "workspace": true,
+  "familyFriendly": true,
+  "nearBase": "",
+  "summary": "Gather the whole crew in this spacious 4BR, 2.5BA home in NW Alamo Ranch. With over 2,500sqft of open-concept living, this two-story retreat features a downstairs primary suite, upstairs loft Game Room, entertaining backyard, and TWO community centers.",
+  "highlights": [
+    "Game room",
+    "First-floor primary suite",
+    "Two community centers",
+    "Sleeps 8 across 5 beds",
+    "Pet-friendly"
+  ],
+  "sleeping": [
+    "Bedroom 1: King bed",
+    "Bedroom 2: 2x Twin beds",
+    "Bedroom 3: Queen bed",
+    "Bedroom 4: Queen bed"
+  ],
+  "amenities": [
+    "Kitchen island with full appliances",
+    "Dishwasher",
+    "In-unit washer & dryer",
+    "Pool table",
+    "Dedicated workspace",
+    "Central air conditioning",
+    "Free on-site parking"
+  ],
+  "distances": [],
+  "notes": [],
+  "photos": [],
+  "widgetId": 2562453
+}
