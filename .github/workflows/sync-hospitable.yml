@@ -1,0 +1,78 @@
+name: Sync listings from Hospitable
+
+# Hospitable is the source of truth for listing copy, amenities, check-in times
+# and house rules. The site reads a committed snapshot of it, so until now that
+# snapshot only moved when someone ran `npm run sync` by hand. Nobody did
+# between 2026-10-09 and 2026-12-29, and the site served October's copy while
+# listings were edited fortnightly. This closes that gap.
+
+on:
+  schedule:
+    - cron: '0 9 * * *' # daily, 09:00 UTC (3am CT)
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit the refreshed snapshot
+  actions: write # dispatch the deploy
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Until the secret exists this workflow fails every morning. That is
+      # intended, but the message should say what to do rather than read as a
+      # mystery crash.
+      - name: Check the secret is set
+        env:
+          HOSPITABLE_API_KEY: ${{ secrets.HOSPITABLE_API_KEY }}
+        run: |
+          if [ -z "${HOSPITABLE_API_KEY:-}" ]; then
+            echo "::error::HOSPITABLE_API_KEY is not set for this repository. Add a read-only Hospitable API token under Settings, Secrets and variables, Actions. Until then the site keeps serving the last synced snapshot."
+            exit 1
+          fi
+          echo "Secret present."
+
+      - name: Pull listings from Hospitable
+        env:
+          HOSPITABLE_API_KEY: ${{ secrets.HOSPITABLE_API_KEY }}
+        run: node scripts/sync-hospitable.mjs
+
+      - name: Commit and deploy if anything changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/data/hospitable.json
+          if git diff --cached --quiet; then
+            echo "Listings unchanged since the last sync."
+            exit 0
+          fi
+          git commit -m "content: sync listings from Hospitable [skip ci]"
+          git push
+          # A push made with GITHUB_TOKEN deliberately does not trigger other
+          # workflows, so the deploy is dispatched by name. It is not duplicated
+          # here on purpose: blog-post.yml kept its own copy of the deploy and
+          # was left behind on the old SFTP action when deploy.yml moved to lftp.
+          gh workflow run deploy.yml
+          echo "Listings changed. Deploy dispatched."
+
+      # Last, so a soon-to-expire token still gets today's content synced before
+      # the run is failed. The failure is the point: it emails the repo owner,
+      # which is the warning that was missing when the last token lapsed.
+      - name: Fail early if the token is close to expiring
+        env:
+          HOSPITABLE_API_KEY: ${{ secrets.HOSPITABLE_API_KEY }}
+        run: node scripts/check-hospitable-token.mjs --warn-days 21
