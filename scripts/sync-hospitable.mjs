@@ -28,8 +28,10 @@ const get = async (p) => {
   return (await r.json()).data;
 };
 
-// Hospitable names map to our slugs. Anything unmatched is reported rather than
-// silently skipped, so a rename in the PMS surfaces here instead of going stale.
+// Fallback only. Matching is by Hospitable listing id (see slugByListingId
+// below); this map catches anything whose id we cannot read, and a rename in
+// the PMS no longer breaks the match. Entries here can go once a run reports
+// that nothing needed them.
 const slugFor = {
   'Harding Place': 'the-harding-place', 'Grass Hollow': 'grass-hollow',
   'De Soto': 'de-soto-lighthouse', 'La Maison Blount': 'la-maison-blount',
@@ -51,14 +53,47 @@ const label = (k) => k
   .replace(/\b(tv|ac|wifi|bbq|ev)\b/gi, (m) => m.toUpperCase())
   .replace(/^./, (c) => c.toUpperCase());
 
+// The portal asks Megan for the Hospitable listing id on every property, and
+// she pastes it in when she adds one. That makes it the one identifier she
+// controls on both sides, so match on it rather than on the listing name: a
+// new property then syncs the day she adds it, with no code change, and
+// renaming a listing in Hospitable no longer silently detaches it.
+const PROP_DIR = path.join(root, 'src', 'data', 'properties');
+const slugByListingId = new Map();
+for (const file of (await fs.readdir(PROP_DIR)).filter((f) => f.endsWith('.json'))) {
+  const data = JSON.parse(await fs.readFile(path.join(PROP_DIR, file), 'utf8'));
+  if (data.widgetId != null) slugByListingId.set(String(data.widgetId), data.slug || file.replace(/\.json$/, ''));
+}
+
+// Hospitable has not been consistent about which field carries this id, so try
+// the plausible ones. Any that matches a listing id we hold is the right one.
+const ID_FIELDS = ['id', 'platform_id', 'listing_id', 'property_id', 'channel_listing_id'];
+const listingIdOf = (p) => {
+  for (const f of ID_FIELDS) {
+    if (p[f] != null && slugByListingId.has(String(p[f]))) return String(p[f]);
+  }
+  return null;
+};
+
 const props = await get('/properties?per_page=60');
 const live = props.filter((p) => p.listed);
 
 const out = {};
 const unmatched = [];
+const matchedByName = [];
 for (const p of live) {
-  const slug = slugFor[p.name];
-  if (!slug) { unmatched.push(p.name); continue; }
+  const byId = listingIdOf(p);
+  const slug = byId ? slugByListingId.get(byId) : slugFor[p.name];
+  if (!slug) {
+    // Report the identifiers this listing does carry, so an id field we have
+    // not accounted for is obvious from the log rather than guesswork.
+    const ids = Object.fromEntries(
+      Object.entries(p).filter(([k, v]) => /id$/i.test(k) && (typeof v === 'string' || typeof v === 'number')),
+    );
+    unmatched.push(`${p.name}  ids: ${JSON.stringify(ids)}`);
+    continue;
+  }
+  if (!byId) matchedByName.push(`${p.name} -> ${slug}`);
   out[slug] = {
     publicName: p.public_name || '',
     // the PMS description is the long-form copy guests see on the platforms
@@ -73,8 +108,12 @@ for (const p of live) {
 
 await fs.writeFile(OUT, JSON.stringify(out, null, 1) + '\n', 'utf8');
 console.log(`synced ${Object.keys(out).length} listings -> src/data/hospitable.json`);
+if (matchedByName.length) {
+  console.log(`\nmatched by name, not by listing id. Check the widgetId on these:`);
+  for (const n of matchedByName) console.log('  ' + n);
+}
 if (unmatched.length) {
-  console.log(`\nlisted in Hospitable but not mapped to a slug (add them to slugFor):`);
+  console.log(`\nlisted in Hospitable but not matched to a page. Put the listing id in the property's Hospitable listing ID field in the admin:`);
   for (const n of unmatched) console.log('  ' + n);
 }
 const missing = Object.values(slugFor).filter((s) => !out[s]);
