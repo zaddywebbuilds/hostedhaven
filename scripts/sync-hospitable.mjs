@@ -59,22 +59,25 @@ const label = (k) => k
 // controls on both sides, so match on it rather than on the listing name: a
 // new property then syncs the day she adds it, with no code change, and
 // renaming a listing in Hospitable no longer silently detaches it.
+// Match on Hospitable's own property UUID. The widget id the admin collects is
+// a different number entirely and never appears in the API, so the UUID is the
+// only stable key the two systems share. Matching on it means renaming a
+// listing in Hospitable no longer detaches it from its page.
+//
+// Properties that do not carry the UUID yet fall back to the name map, and the
+// UUID is written into the property file when that happens, so each one
+// becomes rename-safe the first time it syncs and stays that way.
 const PROP_DIR = path.join(root, 'src', 'data', 'properties');
-const slugByListingId = new Map();
-for (const file of (await fs.readdir(PROP_DIR)).filter((f) => f.endsWith('.json'))) {
+const propFiles = (await fs.readdir(PROP_DIR)).filter((f) => f.endsWith('.json'));
+const slugByUuid = new Map();
+const fileBySlug = new Map();
+for (const file of propFiles) {
   const data = JSON.parse(await fs.readFile(path.join(PROP_DIR, file), 'utf8'));
-  if (data.widgetId != null) slugByListingId.set(String(data.widgetId), data.slug || file.replace(/\.json$/, ''));
+  const slug = data.slug || file.replace(/\.json$/, '');
+  fileBySlug.set(slug, file);
+  if (data.hospitableId) slugByUuid.set(String(data.hospitableId), slug);
 }
-
-// Hospitable has not been consistent about which field carries this id, so try
-// the plausible ones. Any that matches a listing id we hold is the right one.
-const ID_FIELDS = ['id', 'platform_id', 'listing_id', 'property_id', 'channel_listing_id'];
-const listingIdOf = (p) => {
-  for (const f of ID_FIELDS) {
-    if (p[f] != null && slugByListingId.has(String(p[f]))) return String(p[f]);
-  }
-  return null;
-};
+const learned = [];
 
 const props = await get('/properties?per_page=60');
 const live = props.filter((p) => p.listed);
@@ -83,8 +86,8 @@ const out = {};
 const unmatched = [];
 const matchedByName = [];
 for (const p of live) {
-  const byId = listingIdOf(p);
-  const slug = byId ? slugByListingId.get(byId) : slugFor[p.name];
+  const byUuid = p.id != null ? slugByUuid.get(String(p.id)) : undefined;
+  const slug = byUuid ?? slugFor[p.name];
   if (!slug) {
     // Report the identifiers this listing does carry, so an id field we have
     // not accounted for is obvious from the log rather than guesswork.
@@ -94,7 +97,11 @@ for (const p of live) {
     unmatched.push(`${p.name}  ids: ${JSON.stringify(ids)}`);
     continue;
   }
-  if (!byId) matchedByName.push(`${p.name} -> ${slug}`);
+  if (!byUuid) {
+    matchedByName.push(`${p.name} -> ${slug}`);
+    // Remember it, so this listing is matched by id from the next run on.
+    if (p.id != null && fileBySlug.has(slug)) learned.push([fileBySlug.get(slug), String(p.id), slug]);
+  }
   out[slug] = {
     publicName: p.public_name || '',
     // the PMS description is the long-form copy guests see on the platforms
@@ -109,8 +116,23 @@ for (const p of live) {
 
 await fs.writeFile(OUT, JSON.stringify(out, null, 1) + '\n', 'utf8');
 console.log(`synced ${Object.keys(out).length} listings -> src/data/hospitable.json`);
+for (const [file, uuid, slug] of learned) {
+  const full = path.join(PROP_DIR, file);
+  const data = JSON.parse(await fs.readFile(full, 'utf8'));
+  if (data.hospitableId) continue;
+  // Keep hospitableId next to the other identifiers rather than appended last.
+  const out = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (k === 'widgetId') out.hospitableId = uuid;
+    out[k] = v;
+  }
+  if (!out.hospitableId) out.hospitableId = uuid;
+  await fs.writeFile(full, JSON.stringify(out, null, 2) + '\n', 'utf8');
+  console.log(`learned id for ${slug}`);
+}
+
 if (matchedByName.length) {
-  console.log(`\nmatched by name, not by listing id. Check the widgetId on these:`);
+  console.log(`\nmatched by name this run (they are id-matched from now on):`);
   for (const n of matchedByName) console.log('  ' + n);
 }
 if (unmatched.length) {

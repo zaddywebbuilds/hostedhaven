@@ -31,6 +31,10 @@ export type Property = {
   amenities: string[];
   distances?: string[];
   notes?: string[];
+  /** Hospitable's own property UUID. The sync matches on this, so renaming a
+   *  listing in the PMS no longer detaches it from its page. Learned
+   *  automatically on the first successful name match. */
+  hospitableId?: string;
   bookingUrl: string;
   widgetId: number;
   featured?: boolean;

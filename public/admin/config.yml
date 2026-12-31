@@ -177,6 +177,13 @@ collections:
           media_folder: /public/images/properties/uploads
           public_folder: /images/properties/uploads
 
+      # Not shown to Megan, but it must be declared: Decap drops any field it
+      # does not know about when it saves, which would wipe this on every edit.
+      - label: Hospitable internal ID
+        name: hospitableId
+        widget: hidden
+        required: false
+
       - label: Hospitable listing ID
         name: widgetId
         widget: number
