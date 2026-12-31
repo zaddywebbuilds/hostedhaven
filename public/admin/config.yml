@@ -174,8 +174,13 @@ collections:
           label: Photo
           name: photo
           widget: image
-          media_folder: /public/images/properties/uploads
-          public_folder: /images/properties/uploads
+          # Each property's photos live in its own folder. The field has to point
+          # at that same folder or Decap cannot match the stored path to a file,
+          # and it falls back to printing the path instead of showing a thumbnail.
+          # New uploads land beside the existing photos rather than in a shared
+          # uploads bin, which also keeps each property self-contained.
+          media_folder: /public/images/properties/{{slug}}
+          public_folder: /images/properties/{{slug}}
 
       # Not shown to Megan, but it must be declared: Decap drops any field it
       # does not know about when it saves, which would wipe this on every edit.
