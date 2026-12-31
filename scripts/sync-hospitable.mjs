@@ -45,6 +45,7 @@ const slugFor = {
   'Evergreen 1': 'evergreen-1', 'Evergreen 2': 'evergreen-2',
   'Santa Anna main': 'santa-anna-main', 'Santa Anna casita': 'santa-anna-casita',
   'Santa Anna combo': 'santa-anna-combo',
+  'Mudstone': 'mudstone',
 };
 
 // Hospitable amenity keys are snake_case; render them as readable labels.
