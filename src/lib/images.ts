@@ -20,10 +20,23 @@ export function propertyImages(slug: string): ImgEntry[] {
   return m.properties?.[slug] ?? [];
 }
 
-/** Returns CMS-uploaded photos when present, otherwise falls back to the processed WebP manifest. */
+// Every processed photo, indexed by the public URL of each of its widths. The
+// admin lists a property's photos as URLs so Megan can see, reorder and remove
+// them, and this maps each one back to its manifest entry. Without it a listed
+// photo would render as a single flat image and the gallery would lose its
+// responsive srcset.
+const byUrl = new Map<string, ImgEntry>();
+for (const list of Object.values(m.properties ?? {})) {
+  for (const entry of list) {
+    for (const w of entry.widths) byUrl.set(`/images/${entry.base}-${w}.webp`, entry);
+  }
+}
+
+/** Photos in the order the admin lists them, falling back to the processed set. */
 export function resolveImages(slug: string, cmsPhotos?: string[]): AnyImage[] {
-  if (cmsPhotos && cmsPhotos.length > 0) return cmsPhotos.map((url) => ({ url }));
-  return propertyImages(slug);
+  if (!cmsPhotos || cmsPhotos.length === 0) return propertyImages(slug);
+  // A known URL keeps its responsive variants; anything uploaded stays as-is.
+  return cmsPhotos.map((url) => byUrl.get(url) ?? { url });
 }
 
 export function coverImage(slug: string): ImgEntry | undefined {

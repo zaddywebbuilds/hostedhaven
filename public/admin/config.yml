@@ -168,7 +168,8 @@ collections:
         name: photos
         widget: list
         required: false
-        hint: "Upload photos here to replace the default photo set. Leave empty to use the existing processed photos."
+        label_singular: Photo
+        hint: "These are the photos on this property, in the order guests see them. Drag to reorder, use the bin to remove one, and Add Photo to upload more. Hospitable cannot send photos to the website, so this is where they are managed."
         field:
           label: Photo
           name: photo
