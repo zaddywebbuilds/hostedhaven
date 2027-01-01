@@ -126,6 +126,7 @@ collections:
         name: familyFriendly
         widget: boolean
         default: true
+        hint: "Used by the filters on the Stays page. It does not appear on the property page itself."
 
       - label: Near a military base
         name: nearBase
@@ -142,7 +143,7 @@ collections:
       - label: Highlights
         name: highlights
         widget: list
-        hint: "Short bullets, around five works best."
+        hint: "Shown as ticks under the summary on the property page. Around five works best."
 
       - label: Sleeping arrangements
         name: sleeping
@@ -158,11 +159,6 @@ collections:
         widget: list
         required: false
         hint: "Optional, e.g. 5 miles to Downtown"
-
-      - label: Notes
-        name: notes
-        widget: list
-        required: false
 
       - label: Property photos
         name: photos
