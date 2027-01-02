@@ -38,4 +38,7 @@ export const retiredPropertySlugs: string[] = [
   'ccp-3',
   'ccp-4',
   'ccp-5',
+
+  // Retired 2027-01-01.
+  'retama-hollow',
 ];

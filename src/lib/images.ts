@@ -43,6 +43,19 @@ export function coverImage(slug: string): ImgEntry | undefined {
   return propertyImages(slug)[0];
 }
 
+/** The cover a property actually shows: the first photo as ordered in the
+ *  admin, falling back to the manifest when none has been set. coverImage
+ *  alone ignores that order, so a card kept showing the old first photo
+ *  after Megan reordered a gallery. */
+export function coverFor(p: { slug: string; photos?: string[] }): ImgEntry | undefined {
+  const first = p.photos?.[0];
+  if (first) {
+    const entry = byUrl.get(first);
+    if (entry) return entry;
+  }
+  return propertyImages(p.slug)[0];
+}
+
 export function brandImage(key: string): ImgEntry | undefined {
   return m.brand?.[key];
 }
